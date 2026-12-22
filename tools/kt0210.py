@@ -1099,6 +1099,16 @@ def run_program(program, refusal, prefix=""):
     except BrokenPipeError:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # no second error at exit
         sys.exit(141)
+    except SystemExit:
+        # --help and argparse usage errors leave through SystemExit before the flush above.
+        # Flush stdout here too, so a reader that is already gone ends quietly (141) instead
+        # of printing a BrokenPipeError at interpreter exit.
+        try:
+            print(end="", flush=True)
+        except BrokenPipeError:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            sys.exit(141)
+        raise
 
 
 if __name__ == "__main__":

@@ -306,6 +306,18 @@ class AsAProgram(unittest.TestCase):
         os.close(write)
         self.assertEqual((done.returncode, done.stderr), (141, b""))
 
+    def test_help_into_a_gone_reader_ends_quietly(self):
+        read, write = os.pipe()
+        os.close(read)
+        done = subprocess.run(
+            [sys.executable, self.TOOL, "--help"],
+            stdout=write,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        os.close(write)
+        self.assertEqual((done.returncode, done.stderr), (141, b""))
+
 
 if __name__ == "__main__":
     unittest.main()
