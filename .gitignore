@@ -1,0 +1,13 @@
+*.bin
+*.dis
+*.img
+*.hex
+dumps/
+raw/
+
+# Python
+__pycache__/
+*.pyc
+
+# What the documented commands write: peek output holds the DAC's RAM, the rest are measurements.
+*.txt

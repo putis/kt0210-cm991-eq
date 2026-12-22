@@ -1,0 +1,7 @@
+# The style of the Python code here: `ruff check` and `ruff format --check`. The rules are ruff's defaults.
+required-version = ">=0.16"     # its default rules are the ones this code was fixed for
+target-version = "py38"
+line-length = 120
+
+[lint]
+ignore = ["UP031"]              # messages use % throughout; "0x%08X" reads best that way
