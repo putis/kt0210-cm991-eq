@@ -1080,37 +1080,40 @@ def main(argv):
         dev.close()
 
 
+def reader_is_gone():
+    """Write out what was printed so far. If nobody reads it any more, drop it, or Python reports a
+    BrokenPipeError of its own at exit and turns the exit code into 120."""
+    try:
+        print(end="", flush=True)
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return True
+    return False
+
+
 def run_program(program, refusal, prefix=""):
     """How every tool in this repository ends: a refusal is one line on stderr and exit 2, Ctrl-C is
-    exit 130, a reader that stops early (`| head`) ends it quietly, and a character the terminal
-    cannot show is printed as an escape."""
+    exit 130, a reader that stops early (`| head`) ends it quietly with 141, and a character the
+    terminal cannot show is printed as an escape. A refusal, Ctrl-C and an error message keep
+    their exit code whether or not anybody still reads the output."""
     if sys.stdout is not None:
         sys.stdout.reconfigure(errors="backslashreplace")
     try:
         code = program()
         print(end="", flush=True)  # a closed pipe shows here, not at interpreter exit
-        sys.exit(code)
     except refusal as why:
         print("%s%s" % (prefix, why), file=sys.stderr)
-        sys.exit(2)
+        code = 2
     except KeyboardInterrupt:
         print("stopped", file=sys.stderr)
-        sys.exit(130)
+        code = 130
     except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # no second error at exit
-        sys.exit(141)
-    except SystemExit as stop:
-        # --help and argparse usage errors leave through SystemExit before the flush above.
-        # Flush stdout here too, so a reader that is already gone ends quietly (141) instead
-        # of printing a BrokenPipeError at interpreter exit. An exit that carries an error
-        # message keeps it: only a clean exit (--help, stop.code is 0 or None) turns into 141.
-        try:
-            print(end="", flush=True)
-        except BrokenPipeError:
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-            if not stop.code:
-                sys.exit(141)
-        raise
+        code = 141
+    except SystemExit as stop:  # --help, a usage error or an error message
+        code = stop.code
+    if reader_is_gone() and not code:
+        code = 141
+    sys.exit(code)
 
 
 if __name__ == "__main__":

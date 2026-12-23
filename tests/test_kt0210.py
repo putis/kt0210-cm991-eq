@@ -293,54 +293,45 @@ class AsAProgram(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertRegex(done.stderr, r"^refused before anything was sent: .*\n$")
 
-    def test_a_reader_that_is_gone_ends_it_quietly(self):
+    def without_a_reader(self, *argv):
+        """Run Python with `argv` while nobody reads its output: (exit code, what it said on stderr)."""
         read, write = os.pipe()
         os.close(read)
         done = subprocess.run(
-            [sys.executable, self.TOOL, "selftest"],
-            stdout=write,
-            stderr=subprocess.PIPE,
-            env=synthetic.buffered(),
-            check=False,
+            [sys.executable, *argv], stdout=write, stderr=subprocess.PIPE, env=synthetic.buffered(), check=False
         )
         os.close(write)
-        self.assertEqual((done.returncode, done.stderr), (141, b""))
+        return done.returncode, done.stderr.decode()
 
-    def test_help_into_a_gone_reader_ends_quietly(self):
-        read, write = os.pipe()
-        os.close(read)
-        done = subprocess.run(
-            [sys.executable, self.TOOL, "--help"],
-            stdout=write,
-            stderr=subprocess.PIPE,
-            env=synthetic.buffered(),
-            check=False,
-        )
-        os.close(write)
-        self.assertEqual((done.returncode, done.stderr), (141, b""))
-
-    def test_a_system_exit_error_keeps_its_message_with_a_gone_reader(self):
-        read, write = os.pipe()
-        os.close(read)
+    def ending_without_a_reader(self, last_line):
+        """The same for a program that prints something and then ends with `last_line`."""
         code = (
             "import sys\n"
             "sys.path.insert(0, sys.argv[1])\n"
             "import kt0210\n"
             "def program():\n"
             "    print('Saving the live settings table to flash.')\n"
-            "    raise SystemExit('NOT saved: the DAC went away before the command was sent')\n"
-            "kt0210.run_program(program, kt0210.Refused)\n"
+            "    %s\n"
+            "kt0210.run_program(program, kt0210.Refused, 'refused: ')\n"
         )
-        done = subprocess.run(
-            [sys.executable, "-c", code, os.path.join(synthetic.HERE, "..", "tools")],
-            stdout=write,
-            stderr=subprocess.PIPE,
-            env=synthetic.buffered(),
-            check=False,
-        )
-        os.close(write)
-        self.assertEqual(done.returncode, 1)
-        self.assertIn(b"NOT saved: the DAC went away before the command was sent", done.stderr)
+        return self.without_a_reader("-c", code % last_line, os.path.dirname(self.TOOL))
+
+    def test_a_reader_that_is_gone_ends_it_quietly(self):
+        self.assertEqual(self.without_a_reader(self.TOOL, "selftest"), (141, ""))
+
+    def test_help_into_a_gone_reader_ends_quietly(self):
+        self.assertEqual(self.without_a_reader(self.TOOL, "--help"), (141, ""))
+
+    def test_a_system_exit_error_keeps_its_message_with_a_gone_reader(self):
+        ending = self.ending_without_a_reader("raise SystemExit('NOT saved: the DAC went away')")
+        self.assertEqual(ending, (1, "NOT saved: the DAC went away\n"))
+
+    def test_a_refusal_with_a_gone_reader_is_still_one_line_and_exit_2(self):
+        ending = self.ending_without_a_reader("raise kt0210.Refused('no such band')")
+        self.assertEqual(ending, (2, "refused: no such band\n"))
+
+    def test_ctrl_c_with_a_gone_reader_is_still_one_line_and_exit_130(self):
+        self.assertEqual(self.ending_without_a_reader("raise KeyboardInterrupt"), (130, "stopped\n"))
 
 
 if __name__ == "__main__":
