@@ -306,6 +306,42 @@ class AsAProgram(unittest.TestCase):
         os.close(write)
         self.assertEqual((done.returncode, done.stderr), (141, b""))
 
+    def test_help_into_a_gone_reader_ends_quietly(self):
+        read, write = os.pipe()
+        os.close(read)
+        done = subprocess.run(
+            [sys.executable, self.TOOL, "--help"],
+            stdout=write,
+            stderr=subprocess.PIPE,
+            env=synthetic.buffered(),
+            check=False,
+        )
+        os.close(write)
+        self.assertEqual((done.returncode, done.stderr), (141, b""))
+
+    def test_a_system_exit_error_keeps_its_message_with_a_gone_reader(self):
+        read, write = os.pipe()
+        os.close(read)
+        code = (
+            "import sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import kt0210\n"
+            "def program():\n"
+            "    print('Saving the live settings table to flash.')\n"
+            "    raise SystemExit('NOT saved: the DAC went away before the command was sent')\n"
+            "kt0210.run_program(program, kt0210.Refused)\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code, os.path.join(synthetic.HERE, "..", "tools")],
+            stdout=write,
+            stderr=subprocess.PIPE,
+            env=synthetic.buffered(),
+            check=False,
+        )
+        os.close(write)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(b"NOT saved: the DAC went away before the command was sent", done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
