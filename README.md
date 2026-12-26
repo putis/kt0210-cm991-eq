@@ -9,6 +9,9 @@ image at `0x80000`, every word twice and compared), disassembled both, and this 
 command set that came out of it, plus a Linux tool that speaks it: read the settings, change a band,
 hear it immediately, keep it across a replug, or put the factory settings back.
 
+You can use this repository with Claude or any other AI tool. The NO CLAUDE licence only shuts out
+Anthropic itself.
+
 ```sh
 sudo tools/kt0210.py info                                                 # which firmware, which settings
 sudo tools/kt0210.py eq                                                   # the 15 playback bands
